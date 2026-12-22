@@ -41,7 +41,7 @@ class ReverseIndex(unittest.TestCase):
         self.record = {
             "display_name": self.path.name,
             "group_name": "test",
-            "btih": hashlib.sha1(bencode(info)).hexdigest(),
+            "btih": hashlib.sha256(bencode(info)).hexdigest(),
             "url": "https://example.org/test",
         }
         self.inventory.write_text(json.dumps([self.record]))
