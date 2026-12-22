@@ -112,6 +112,11 @@ def status():
             "available": True,
             "bytes": DB.stat().st_size,
             **json.loads(db.execute("select stats from info").fetchone()[0]),
+        }db:
+        return {
+            "available": True,
+            "bytes": DB.stat().st_size,
+            **json.loads(db.execute("select stats from info").fetchone()[0]),
         }
 
 
