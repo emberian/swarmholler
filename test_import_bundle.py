@@ -34,9 +34,9 @@ class ImportBundle(unittest.TestCase):
                 b"name": digest.encode() + b".pdf",
                 b"length": 3,
                 b"piece length": 16384,
-                b"pieces": hashlib.sha1(b"abc").digest(),
+                b"pieces": hashlib.sha256(b"abc").digest(),
             }
-            h = hashlib.sha1(bencode(info)).hexdigest()
+            h = hashlib.sha256(bencode(info)).hexdigest()
             inventory.write_text(
                 json.dumps(
                     [dict(btih=h, display_name="a.torrent", group_name="books", url="")]
