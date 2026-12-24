@@ -1,5 +1,7 @@
 import csv
+import hashlib
 import io
+import lzma
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,3 +46,31 @@ class SciMag(unittest.TestCase):
             self.assertEqual(rows[1]["md5"], "")
             self.assertEqual(scimag.lookup(" DOI: 10.1234/FOO  "), rows)
             self.assertFalse(scimag.lookup("10.1234/not-present"))
+
+    def test_build_uses_stdlib_lzma(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "scimag.tsv.xz"
+            index = root / "db"
+            digest = "0123456789abcdef" * 2
+            with lzma.open(archive, "wt", encoding="utf8", newline="") as out:
+                writer = csv.writer(out, delimiter="\t")
+                writer.writerow(["ID", "DOI"] + [""] * 14 + ["MD5"])
+                writer.writerow([44768452, "10.1234/Foo"] + [""] * 14 + [digest])
+                writer.writerow([44768453, ""] + [""] * 15)
+            sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+            with (
+                patch.object(scimag, "ROOT", root),
+                patch.object(scimag, "INPUT", archive),
+                patch.object(scimag, "INDEX", index),
+                patch.object(scimag, "SHA256", sha),
+                patch.object(scimag, "EXPECTED_RECORDS", 2),
+                patch.object(
+                    scimag.subprocess,
+                    "Popen",
+                    side_effect=AssertionError("external xz should not be called"),
+                ),
+            ):
+                stats = scimag.build()
+                self.assertEqual(stats, dict(count=1, missing_md5=0, missing_doi=1))
+                self.assertEqual(scimag.lookup("10.1234/foo")[0]["md5"], digest)

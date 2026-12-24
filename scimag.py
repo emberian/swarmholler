@@ -8,6 +8,7 @@ import argparse
 import csv
 import hashlib
 import json
+import lzma
 import re
 import struct
 import subprocess
@@ -20,6 +21,7 @@ INPUT = ROOT / "scimag.tsv.xz"
 INDEX = ROOT / "scimag-20170407"
 URL = "https://ndownloader.figshare.com/files/8935489"
 SHA256 = "6d395fd668249e09475f1ad1d3eaf8729ba95c904c784060908a73fd3bddbd5f"
+EXPECTED_RECORDS = 64195945
 ENTRY = struct.Struct(">12sI16s")
 
 
@@ -91,16 +93,9 @@ def build():
     if source != INPUT:
         source.rename(INPUT)
     with tempfile.TemporaryDirectory(dir=ROOT) as staging:
-        with subprocess.Popen(
-            ["xz", "-dc", str(INPUT)],
-            stdout=subprocess.PIPE,
-            text=True,
-            encoding="utf8",
-        ) as process:
-            stats = _index(process.stdout, Path(staging))
-            if process.wait() != 0:
-                raise ValueError("xz decompression failed")
-        if stats["count"] + stats["missing_doi"] != 64195945:
+        with lzma.open(INPUT, "rt", encoding="utf8", newline="") as stream:
+            stats = _index(stream, Path(staging))
+        if stats["count"] + stats["missing_doi"] != EXPECTED_RECORDS:
             raise ValueError("Unexpected number of source records")
         Path(staging).rename(INDEX)
         return stats
