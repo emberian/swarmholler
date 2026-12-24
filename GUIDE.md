@@ -18,6 +18,8 @@ This first example fetches 18 Parquet files and combines [Z-Library records thro
 
 The build also repairs titles and authors in 6,187 records whose UTF-8, Chinese or Russian bytes were decoded as Latin-1 in the snapshot. See [text_repair.py](text_repair.py). To pick this up in an existing catalog, move `swarmholler.db` aside and run `build.py` again.
 
+Offline searches using [catalog_query.py](catalog_query.py) try the NFC spelling of each field alongside the original when they yield different search terms. This keeps a combining mark in pasted text from splitting a word like `Война` into `Вои` and `на`. New starter catalogs also store titles and authors in NFC. Rebuild as above if a composed query misses a decomposed entry in an older catalog.
+
 The importers read 8 of the 22 columns. By default `fetch.py` downloads only the footer and those column chunks, about 1.02 of 4.46 GB, and writes them at their original offsets in sparse files. DuckDB reads them like the originals. Each file has two SHA-256 pins in `source.json`: one for the footer, checked before parsing, and one for the selected chunks. `python3 slim_fetch.py pin` derives them from a full download checked against the published file hash. A full copy passes the same pins. Use `fetch.py --full` to keep descriptions, covers and other columns. It checks each whole file against the published SHA-256. On a filesystem without sparse files, such as FAT or exFAT, the skipped columns take space as zeros.
 
 ## Search the hosted snapshot

@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from unicodedata import normalize
 
 import duckdb
 
@@ -29,7 +30,10 @@ reader = duckdb.connect(config={"threads": 2, "memory_limit": "512MB"})
 def add(rows):
     db.executemany(
         "insert into books(title,author,year,lang,format,md5,source_id) values(?,?,?,?,?,?,?)",
-        rows,
+        (
+            (normalize("NFC", title), normalize("NFC", author), *rest)
+            for title, author, *rest in rows
+        ),
     )
 
 
