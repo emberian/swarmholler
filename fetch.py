@@ -38,7 +38,23 @@ def fetch(f):
             raise RuntimeError("Low disk space")
         url = f"https://huggingface.co/datasets/P1ayer-1/annas-archive-index/resolve/{meta['sha']}/{name}"
         subprocess.run(
-            ["curl", "-fsSL", "--retry", "3", "--max-time", "420", "-o", tmp, url],
+            [
+                "curl",
+                "-fsSL",
+                "-C",
+                "-",
+                "--retry",
+                "3",
+                "--connect-timeout",
+                "30",
+                "--speed-limit",
+                "1024",
+                "--speed-time",
+                "120",
+                "-o",
+                tmp,
+                url,
+            ],
             check=True,
         )
     target = path if path.exists() else tmp
@@ -73,4 +89,15 @@ if __name__ == "__main__":
         )
         Path("gutenberg.part").rename(pg)
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        list(pool.map(fetch, files))
+        downloads = {pool.submit(fetch, file): file["rfilename"] for file in files}
+        failures = []
+        for download in concurrent.futures.as_completed(downloads):
+            try:
+                download.result()
+            except Exception as error:
+                name = downloads[download]
+                failures.append(name)
+                print(f"failed {name}: {error}", file=sys.stderr, flush=True)
+    if failures:
+        print(f"{len(failures)} download(s) failed", file=sys.stderr)
+        sys.exit(1)
