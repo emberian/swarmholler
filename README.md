@@ -27,6 +27,16 @@ python3 -m venv .venv
 ./swarmholler --open
 ```
 
+Or use [uv](https://docs.astral.sh/uv/), which creates the environment and installs DuckDB on first run:
+
+```sh
+uv run fetch.py
+uv run build.py
+uv run ./swarmholler --open
+```
+
+For the larger imports in the [guide](GUIDE.md), run `uv sync --extra import` first to add `orjson` and `isal`.
+
 At this point you can unplug the network and keep searching. The starter catalog combines a [Z-Library snapshot through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with Project Gutenberg. DuckDB reads the Parquet files during import. SQLite FTS5 handles search.
 
 ## Why does a 200 kB paper need a 639 MB download?

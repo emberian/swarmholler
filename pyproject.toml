@@ -1,0 +1,14 @@
+[project]
+name = "swarmholler"
+version = "0.1.0"
+description = "Local search engine for books and papers"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["duckdb==2.0.1"]
+
+[project.optional-dependencies]
+import = ["orjson", "isal"]
+
+[tool.uv]
+# Scripts keep their data beside the source, so run from the checkout.
+package = false
