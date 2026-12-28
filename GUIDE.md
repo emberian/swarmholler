@@ -4,11 +4,11 @@
 
 ## Start with one catalog
 
-Use Python 3.11+ with SQLite FTS5, curl and a POSIX environment. The optional Parquet imports require DuckDB. aria2 provides manifest inspection and BitTorrent transfers. The project includes source pins and code. Build whichever catalogs you want.
+Use Python 3.11+ with SQLite FTS5, curl and a POSIX environment. The optional Parquet imports require DuckDB. aria2 provides manifest inspection and BitTorrent transfers; SciMag retrieval also requires libtorrent. The project includes source pins and code. Build whichever catalogs you want.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install duckdb==2.0.1 orjson isal
+.venv/bin/python -m pip install duckdb==2.0.1 orjson isal libtorrent
 .venv/bin/python fetch.py
 .venv/bin/python build.py
 ./swarmholler --open
@@ -112,10 +112,10 @@ Use the browser’s save buttons or supply exact IDs from JSON results. Use file
 - **Open PDF** uses HTTPS and OpenAlex open-access locations, with a 64 MiB limit. This discloses the DOI to OpenAlex and requests a copy from its host. It verifies PDF structure and uses pdfinfo when installed.
 - **Manifest** checks the cache and then Wayback. Add --peers for public DHT discovery on a cache miss. If a result has a download_id, use it in place of source_id. The manifest command requests metadata only.
 - **BitTorrent** exposes your IP and release infohash to peers. The client may upload pieces while transferring and stops seeding upon completion. This applies to metadata sync as well. A transfer needs a reachable peer. The --peers flag only affects how the manifest is found.
-- **Single-file retrieval** selects a unique file inside a verified release and downloads the pieces it overlaps. SciMag requires its containing ZIP, which can be hundreds of megabytes. Only a PDF matching the catalog hash is kept. No ZIP member path is used as an output filename.
+- **Single-file retrieval** selects a unique file inside a verified release and downloads that file through aria2. SciMag uses libtorrent to read only the ZIP directory, resolve the unique DOI-named member, and request just the pieces covering its local header and compressed data. It checks the local and central directory metadata, member CRC32, PDF signature and catalog MD5. Unsupported compression or ambiguous names fall back to the complete ZIP. BitTorrent verifies whole pieces, so savings depend on the torrent’s piece size. No ZIP member path is used as an output filename.
 
 The default BitTorrent payload timeout is 600 seconds. Change it with --timeout. Incomplete book transfers are discarded and existing output files are preserved. MD5 checks consistency with catalog records. It does not establish authorship or file safety.
 
 ## Tests
 
-Run `python3 -m unittest` from the checkout. The local swarm test uses a temporary tracker and an original three-file fixture on loopback. Some tests require aria2c or an installed book catalog.
+Run `python3 -m unittest` from the checkout. The local swarm tests use temporary trackers and original fixtures on loopback. Some tests require aria2c, libtorrent Python bindings, or an installed book catalog.

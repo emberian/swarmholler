@@ -20,7 +20,7 @@ To try offline search, build the starter catalog. Our first build put 11.86 mill
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install duckdb==2.0.1
+.venv/bin/python -m pip install duckdb==2.0.1 libtorrent
 .venv/bin/python fetch.py
 .venv/bin/python build.py
 ./swarmholler --author 'Le Guin' --title darkness
@@ -29,11 +29,11 @@ python3 -m venv .venv
 
 At this point you can unplug the network and keep searching. The starter catalog combines a [Z-Library snapshot through August 2022](https://huggingface.co/datasets/P1ayer-1/annas-archive-index) with Project Gutenberg. DuckDB reads the Parquet files during import. SQLite FTS5 handles search.
 
-## Why does a 200 kB paper need a 639 MB download?
+## Why did a 200 kB paper need a 639 MB download?
 
 Take [this BMJ paper about swallowed coins](https://doi.org/10.1136/bmj.b5066). The [SciMag index](GUIDE.md#other-indexes) maps its DOI to record 44,768,452 and an MD5. The PDF is 200,751 bytes. It lives in `libgen.scimag44768000-44768999.zip`, a 639,239,745-byte ZIP inside a torrent covering 100,000 paper IDs.
 
-Swarmholler checks the torrent manifest against the archived infohash, requests the one ZIP, then checks the PDFs inside against the expected MD5. It keeps the matching PDF and discards the ZIP. That’s a lot of bandwidth for a paper that fits on a floppy.
+Swarmholler checks the torrent manifest against the archived infohash. It requires the libtorrent Python bindings to read only the ZIP directory, resolve the unique DOI-named member, and request just the pieces covering that member. It verifies the local header, member CRC32, PDF signature and catalog MD5. Ambiguous names or unsupported compression fall back to the complete ZIP. BitTorrent verifies whole pieces, so the saving depends on the torrent’s piece size.
 
 Other collections have one file per book. Some use a hash as the filename. Others use a numeric ID. The two LibGen fiction collections share 945 torrent filenames. Each of those names refers to two different torrents. That’s why the [resolver](releases.py) cares which collection a record came from.
 
