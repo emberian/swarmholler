@@ -103,6 +103,12 @@
     nav {
       margin: 20px 0;
     }
+    #downloadable {
+      width: auto;
+      height: auto;
+      margin: 0 4px 0 0;
+      vertical-align: middle;
+    }
     #examples button {
       margin: 5px 5px 0 0;
     }
@@ -218,6 +224,7 @@
   </div>
   <nav>
     <span id="status" aria-live="polite"></span>
+    <label><input id="downloadable" type="checkbox" /> Downloadable only</label>
     <div id="pages" hidden>
       <button id="prev">Previous</button> <button id="next">Next</button>
     </div>
@@ -393,6 +400,8 @@
       let id = ++seq,
         params = new URLSearchParams({ offset: start, catalog });
       for (let k of fields) params.set(k, $("#" + k).value.trim());
+      const only = $("#downloadable").checked;
+      if (only) params.set("downloadable", "1");
       let main = $("main");
       main.replaceChildren();
       $("#pages").hidden = true;
@@ -414,6 +423,9 @@
         if (!res.ok) throw Error();
         let rows = await res.json();
         if (id !== seq) return;
+        // Local searches are filtered by the server, which can fill each page.
+        if (only && online)
+          rows = rows.filter((r) => r.doi || (r.name && r.md5));
         $("#privacy").hidden = !rows.some((r) => r.doi || r.name);
         offset = start;
         $("#pages").hidden = online || (!offset && rows.length <= 40);
@@ -424,7 +436,9 @@
             (offset + 1) +
             "–" +
             (offset + Math.min(online ? 60 : 40, rows.length))
-          : "No matches. Try fewer words or a prefix.";
+          : only
+            ? "No downloadable matches. Try other words."
+            : "No matches. Try fewer words or a prefix.";
         for (let r of rows.slice(0, online ? 60 : 40)) {
           let a = add(main, "article", "");
           const title = (r.title || "Untitled")
@@ -581,6 +595,11 @@
     $("form").onsubmit = (e) => {
       e.preventDefault();
       run();
+    };
+    // Scry searches can cost credits, so those wait for the Search button.
+    $("#downloadable").onchange = () => {
+      if (catalog !== "archive" && fields.some((k) => $("#" + k).value.trim()))
+        run();
     };
     $("#prev").onclick = () => run(offset - 40);
     $("#next").onclick = () => run(offset + 40);

@@ -56,6 +56,26 @@ def search(q="", title="", author="", offset=0, limit=40):
         return hits
 
 
+def local_page(catalog, q, title, author, offset, limit, downloadable=False):
+    def fetch(start, count):
+        rows = fed.local(search, catalog, q, title, author, start, count)
+        return fed.enrich(rows, search)
+
+    if not downloadable:
+        return fetch(offset, limit)
+    # Availability is only known after a lookup, so filter batches until the
+    # page is full. The scan is capped to keep broad searches responsive.
+    found = []
+    for start in range(0, 5000, 200):
+        batch = fetch(start, 200)
+        found += [
+            r for r in batch if r.get("doi") or (r.get("name") and r.get("md5"))
+        ]
+        if len(batch) < 200 or len(found) >= offset + limit:
+            break
+    return found[offset : offset + limit]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -209,16 +229,16 @@ class Handler(BaseHTTPRequestHandler):
                 return params.get(k, [""])[0]
 
             try:
-                page = fed.local(
-                    search,
+                page = local_page(
                     param("catalog") or "books",
                     param("q"),
                     param("title"),
                     param("author"),
                     max(0, min(100000, int(param("offset") or 0))),
                     41,
+                    param("downloadable") == "1",
                 )
-                for row in fed.enrich(page, search):
+                for row in page:
                     if row.pop("local_path", None):
                         row["local_url"] = "/iacr/" + row["source_id"].removeprefix(
                             "iacr:"
