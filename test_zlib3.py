@@ -81,3 +81,27 @@ class ZlibTest(unittest.TestCase):
             json.dumps([{"display_name": name, "btih": c * 40} for c in "ab"])
         )
         self.assertEqual(zlib3.release_table(inventory), {})
+
+    def test_file_mapping_with_uri_special_chars_in_path(self):
+        import gzip
+        import json
+        import shutil
+
+        with tempfile.TemporaryDirectory(prefix="zlib3#uri_") as tmp:
+            root = Path(tmp)
+            db_path = root / "sample.db"
+            shutil.copy2(zlib3.DB, db_path)
+            stamp = "20230808T051503Z"
+            name = "annas_archive_data__aacid__zlib3_files__20230808T051503Z--20230808T051504Z.torrent"
+            key = "aacid__zlib3_files__" + stamp + "__123__AbC"
+            header = b'"aacid","primary_id","md5","byte_offset","byte_length"\n'
+            row = ('"' + key + '","123","' + "ab" * 16 + '",12345,456\n').encode()
+            source = root / "files.gz"
+            inventory = root / "inv.json"
+            inventory.write_text(json.dumps([{"display_name": name, "btih": "a" * 40}]))
+            with gzip.open(source, "wb") as f:
+                f.write(header + row)
+            with patch.object(zlib3, "DB", db_path):
+                zlib3.map_files(source, inventory)
+                linked = zlib3.search("zlib3:123")[0]
+            self.assertEqual(linked["file_aacid"], key)
