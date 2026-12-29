@@ -103,6 +103,12 @@
     nav {
       margin: 20px 0;
     }
+    #downloadable {
+      width: auto;
+      height: auto;
+      margin: 0 4px 0 0;
+      vertical-align: middle;
+    }
     #examples button {
       margin: 5px 5px 0 0;
     }
@@ -171,6 +177,7 @@
   <header>
     <h1>Swarmholler</h1>
     <small id="mode">Offline search</small>
+    <a href="/downloads" target="_blank">Downloads</a>
   </header>
   <div id="catalogs" role="group" aria-label="Catalog"></div>
   <div id="online" hidden>
@@ -217,6 +224,7 @@
   </div>
   <nav>
     <span id="status" aria-live="polite"></span>
+    <label><input id="downloadable" type="checkbox" /> Downloadable only</label>
     <div id="pages" hidden>
       <button id="prev">Previous</button> <button id="next">Next</button>
     </div>
@@ -392,6 +400,8 @@
       let id = ++seq,
         params = new URLSearchParams({ offset: start, catalog });
       for (let k of fields) params.set(k, $("#" + k).value.trim());
+      const only = $("#downloadable").checked;
+      if (only) params.set("downloadable", "1");
       let main = $("main");
       main.replaceChildren();
       $("#pages").hidden = true;
@@ -413,6 +423,9 @@
         if (!res.ok) throw Error();
         let rows = await res.json();
         if (id !== seq) return;
+        // Local searches are filtered by the server, which can fill each page.
+        if (only && online)
+          rows = rows.filter((r) => r.doi || (r.name && r.md5));
         $("#privacy").hidden = !rows.some((r) => r.doi || r.name);
         offset = start;
         $("#pages").hidden = online || (!offset && rows.length <= 40);
@@ -423,7 +436,9 @@
             (offset + 1) +
             "–" +
             (offset + Math.min(online ? 60 : 40, rows.length))
-          : "No matches. Try fewer words or a prefix.";
+          : only
+            ? "No downloadable matches. Try other words."
+            : "No matches. Try fewer words or a prefix.";
         for (let r of rows.slice(0, online ? 60 : 40)) {
           let a = add(main, "article", "");
           const title = (r.title || "Untitled")
@@ -473,44 +488,26 @@
           else if (r.aa_scihub)
             add(a, "p", "DOI listed in Anna’s Sci-Hub catalog");
           function save(label, mode) {
-            const button = add(a, "button", label);
-            button.onclick = async () => {
-              button.disabled = true;
-              const notice = add(
-                a,
-                "p",
-                "Saving to the Swarmholler downloads folder…",
+            add(a, "button", label).onclick = () => {
+              const request = {
+                mode,
+                md5: r.md5,
+                doi: r.doi,
+                id: r.download_id || r.source_id,
+              };
+              window.open(
+                "/downloads#" +
+                  encodeURIComponent(JSON.stringify({ title, ...request })),
               );
-              try {
-                const response = await fetch("/save", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    mode,
-                    md5: r.md5,
-                    doi: r.doi,
-                    id: r.download_id || r.source_id,
-                  }),
-                });
-                if (!response.ok) throw Error();
-                const data = await response.json();
-                notice.textContent = data.error || "Saved to " + data.path;
-                if (data.error) button.disabled = false;
-                else button.textContent = "Saved";
-              } catch {
-                notice.textContent =
-                  "Could not reach the local download service.";
-                button.disabled = false;
-              }
             };
           }
           if (r.doi) {
             add(a, "p", r.doi);
-            save("Save open PDF", "open");
-            if (r.scimag_match) save("Save via SciMag torrent", "scimag");
+            save("Download open PDF", "open");
+            if (r.scimag_match) save("Download via SciMag torrent", "scimag");
           }
           if (r.name && r.md5) {
-            save("Save via BitTorrent", "file");
+            save("Download via BitTorrent", "file");
             const details = add(a, "details", "");
             add(details, "summary", "Release details");
             add(details, "code", r.name + " · " + r.btih);
@@ -598,6 +595,11 @@
     $("form").onsubmit = (e) => {
       e.preventDefault();
       run();
+    };
+    // Scry searches can cost credits, so those wait for the Search button.
+    $("#downloadable").onchange = () => {
+      if (catalog !== "archive" && fields.some((k) => $("#" + k).value.trim()))
+        run();
     };
     $("#prev").onclick = () => run(offset - 40);
     $("#next").onclick = () => run(offset + 40);

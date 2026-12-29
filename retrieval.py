@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import cancellable
 from manifests import verify
 
 
@@ -105,7 +106,7 @@ def transfer(path, index, stage, timeout, local=False):
         if local
         else ["--enable-dht=true"]
     )
-    subprocess.run(
+    cancellable.run(
         [
             "aria2c",
             "--no-conf",
