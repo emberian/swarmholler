@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+import cancellable
+
 MAX_PDF = 64 * 1024**2
 
 
@@ -43,7 +45,7 @@ def _fetch(url, path, limit, deadline):
             raise ValueError("Expected a public HTTPS URL")
         delay = _remaining(deadline)
         try:
-            result = subprocess.run(
+            result = cancellable.run(
                 [
                     "curl",
                     "-q",

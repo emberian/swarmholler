@@ -66,13 +66,24 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in (f"127.0.0.1:{port}", f"localhost:{port}")
 
+    def send_file(self, path, mime, disposition):
+        with open(path, "rb") as stream:
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(stream.seek(0, 2)))
+            self.send_header("Content-Disposition", disposition)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            stream.seek(0)
+            shutil.copyfileobj(stream, self.wfile)
+
     def do_POST(self):
         # A same-origin user action is required for a metered online query.
         host = self.headers.get("Host")
         if (
             not self.allowed_host(host)
             or self.headers.get("Origin") != "http://" + host
-            or self.path not in ("/archive", "/save", "/manifest")
+            or self.path not in ("/archive", "/save", "/delete", "/manifest")
             or self.headers.get("Content-Type") != "application/json"
         ):
             return self.send_error(403)
@@ -109,9 +120,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 return
             if self.path == "/save":
-                from actions import save
+                from actions import start
 
-                data = json.dumps(save(args, search)).encode()
+                data = json.dumps(start(args, search)).encode()
+            elif self.path == "/delete":
+                from actions import delete
+
+                data = json.dumps(delete(args)).encode()
             else:
                 family = args.get("family", "all")
                 rows = fed.remote(
@@ -147,6 +162,24 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             body = (ROOT / "index.html").read_bytes()
             mime = "text/html"
+        elif u.path == "/downloads":
+            body = (ROOT / "downloads.html").read_bytes()
+            mime = "text/html"
+        elif u.path == "/downloads.json":
+            from actions import downloads
+
+            body = json.dumps(downloads()).encode()
+            mime = "application/json"
+        elif u.path.startswith("/file/"):
+            from actions import listed
+
+            name = u.path.removeprefix("/file/")
+            path = listed(name)
+            if not path:
+                return self.send_error(404)
+            return self.send_file(
+                path, "application/octet-stream", f'attachment; filename="{name}"'
+            )
         elif u.path == "/status":
             import inventory
 
@@ -164,19 +197,11 @@ class Handler(BaseHTTPRequestHandler):
             row = by_id("iacr:" + key)
             if not row or not row.get("local_path"):
                 return self.send_error(404)
-            with open(row["local_path"], "rb") as stream:
-                self.send_response(200)
-                self.send_header("Content-Type", "application/pdf")
-                self.send_header("Content-Length", str(stream.seek(0, 2)))
-                self.send_header(
-                    "Content-Disposition",
-                    'inline; filename="' + key.replace("/", "-") + '.pdf"',
-                )
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                stream.seek(0)
-                shutil.copyfileobj(stream, self.wfile)
-            return
+            return self.send_file(
+                row["local_path"],
+                "application/pdf",
+                'inline; filename="' + key.replace("/", "-") + '.pdf"',
+            )
         elif u.path == "/search":
             params = parse_qs(u.query)
 

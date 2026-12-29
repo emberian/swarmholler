@@ -171,6 +171,7 @@
   <header>
     <h1>Swarmholler</h1>
     <small id="mode">Offline search</small>
+    <a href="/downloads" target="_blank">Downloads</a>
   </header>
   <div id="catalogs" role="group" aria-label="Catalog"></div>
   <div id="online" hidden>
@@ -473,44 +474,26 @@
           else if (r.aa_scihub)
             add(a, "p", "DOI listed in Anna’s Sci-Hub catalog");
           function save(label, mode) {
-            const button = add(a, "button", label);
-            button.onclick = async () => {
-              button.disabled = true;
-              const notice = add(
-                a,
-                "p",
-                "Saving to the Swarmholler downloads folder…",
+            add(a, "button", label).onclick = () => {
+              const request = {
+                mode,
+                md5: r.md5,
+                doi: r.doi,
+                id: r.download_id || r.source_id,
+              };
+              window.open(
+                "/downloads#" +
+                  encodeURIComponent(JSON.stringify({ title, ...request })),
               );
-              try {
-                const response = await fetch("/save", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    mode,
-                    md5: r.md5,
-                    doi: r.doi,
-                    id: r.download_id || r.source_id,
-                  }),
-                });
-                if (!response.ok) throw Error();
-                const data = await response.json();
-                notice.textContent = data.error || "Saved to " + data.path;
-                if (data.error) button.disabled = false;
-                else button.textContent = "Saved";
-              } catch {
-                notice.textContent =
-                  "Could not reach the local download service.";
-                button.disabled = false;
-              }
             };
           }
           if (r.doi) {
             add(a, "p", r.doi);
-            save("Save open PDF", "open");
-            if (r.scimag_match) save("Save via SciMag torrent", "scimag");
+            save("Download open PDF", "open");
+            if (r.scimag_match) save("Download via SciMag torrent", "scimag");
           }
           if (r.name && r.md5) {
-            save("Save via BitTorrent", "file");
+            save("Download via BitTorrent", "file");
             const details = add(a, "details", "");
             add(details, "summary", "Release details");
             add(details, "code", r.name + " · " + r.btih);
