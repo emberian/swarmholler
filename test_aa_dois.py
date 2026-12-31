@@ -31,6 +31,7 @@ class Membership(unittest.TestCase):
         for doi in (
             "10.1016/demo",
             "https://doi.org/10.1016/demo",
+            "https://doi.org/10.1016%2F%44EMO",
             "doi:10.0001/part,two",
             "10.1111/x\\y",
             '10.1000/q"x',

@@ -18,6 +18,7 @@ import sqlite3
 import tempfile
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote
 
 from catalog_query import match_expression
 
@@ -326,6 +327,8 @@ def _query(path, q, title, author, offset, limit):
     clauses = []
     params = []
     doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", "", term, flags=re.I)
+    if re.match(r"https?://(?:dx\.)?doi\.org/", term, re.I):
+        doi = unquote(doi)
     if re.fullmatch(r"10\.\d{4,9}/\S+", doi):
         clauses.append("items.rowid IN (SELECT item FROM dois WHERE doi=?)")
         params.append(doi.lower())

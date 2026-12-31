@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent / "aa-index"
 INPUT = ROOT / "scimag.tsv.xz"
@@ -115,9 +116,10 @@ def status():
 def older_lookup(doi):
     if not INDEX.exists():
         return []
-    doi = re.sub(
-        r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", doi.strip(), flags=re.I
-    )
+    value = doi.strip()
+    doi = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", value, flags=re.I)
+    if re.match(r"https?://(?:dx\.)?doi\.org/", value, re.I):
+        doi = unquote(doi)
     digest = fingerprint(doi)
     data = (INDEX / f"{digest[0]:02x}").read_bytes()
     rows = []
