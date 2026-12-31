@@ -18,6 +18,7 @@ class PaperDownload(unittest.TestCase):
     def test_normalize(self):
         self.assertEqual(normalize("https://doi.org/" + DOI.upper()), DOI)
         self.assertEqual(normalize("doi: " + DOI), DOI)
+        self.assertEqual(normalize("https://doi.org/10.21105%2Fjoss.00024"), DOI)
         for bad in ("", "../x", "10.21105/../bad", "10.21105/with spaces"):
             with self.assertRaises(ValueError):
                 normalize(bad)

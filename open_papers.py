@@ -9,13 +9,17 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 MAX_PDF = 64 * 1024**2
 
 
 def normalize(doi):
-    value = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", doi.strip().lower())
+    value = doi.strip()
+    url = re.match(r"https?://(?:dx\.)?doi\.org/", value, re.I)
+    if url:
+        value = unquote(value[url.end() :])
+    value = re.sub(r"^doi:\s*", "", value, flags=re.I).lower()
     if not re.fullmatch(r"10\.\d{4,9}/[^\s\x00-\x1f]{1,512}", value) or any(
         p in {".", ".."} for p in value.split("/")
     ):

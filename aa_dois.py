@@ -10,6 +10,7 @@ import tempfile
 import zlib
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 ROOT = Path(__file__).resolve().parent / "aa-index"
 SOURCE = (
@@ -30,7 +31,12 @@ PREFIX = re.compile(rb"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)")
 
 
 def normalize(raw):
-    return PREFIX.sub(b"", raw.strip(b"\x00 \t\r\n").lower()).strip()
+    value = raw.strip(b"\x00 \t\r\n")
+    url = re.match(rb"https?://(?:dx\.)?doi\.org/", value, re.I)
+    if url:
+        # A doi.org URL percent-encodes the DOI, %2F for its slash included.
+        value = unquote_to_bytes(value[url.end() :])
+    return PREFIX.sub(b"", value.lower()).strip()
 
 
 def unescape(raw):

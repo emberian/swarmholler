@@ -43,4 +43,5 @@ class SciMag(unittest.TestCase):
             )
             self.assertEqual(rows[1]["md5"], "")
             self.assertEqual(scimag.lookup(" DOI: 10.1234/FOO  "), rows)
+            self.assertEqual(scimag.lookup("https://doi.org/10.1234%2Ffoo"), rows)
             self.assertFalse(scimag.lookup("10.1234/not-present"))

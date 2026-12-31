@@ -49,6 +49,7 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(hit["torrent_paths"][0]["byte_offset"], 42)
         for term in (
             "https://doi.org/10.1234/TEST",
+            "https://doi.org/10.1234%2Ftest",
             "10.1234/ALT",
             "c" * 32,
             self.sample["_id"],
